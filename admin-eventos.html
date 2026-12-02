@@ -832,6 +832,16 @@
             </div>
           </div>
 
+          <!-- Link do Instagram (Opcional) -->
+          <div class="form-group">
+            <label class="form-label" for="eventInstagramUrl">Link da Postagem no Instagram (Opcional)</label>
+            <input type="url" id="eventInstagramUrl" class="form-input"
+              placeholder="https://www.instagram.com/p/..." oninput="updateLivePreview()" />
+            <div class="form-hint">
+              Se preenchido, o cliente poderá clicar para ver a postagem completa diretamente no Instagram.
+            </div>
+          </div>
+
           <!-- Relato / Descrição Científica -->
           <div class="form-group">
             <label class="form-label" for="eventDescription">Descrição do Evento & Relevância Clínica *</label>
@@ -882,6 +892,12 @@
                   Participação em debates sobre avanços na modulação da microbiota intestinal e condutas nutricionais na
                   síndrome do intestino irritável.
                 </p>
+                <div id="previewInstagramWrap" style="display: none; margin-top: 0.75rem;">
+                  <span style="display: inline-flex; align-items: center; gap: 6px; font-size: 0.75rem; font-weight: 600; color: var(--color-terracotta);">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"></line></svg>
+                    Ver no Instagram
+                  </span>
+                </div>
               </div>
             </article>
           </div>
@@ -927,14 +943,16 @@
         tag: 'Congresso Científico',
         dateLocation: 'Goiânia/GO • Outubro de 2024',
         image: 'evento_congresso_gastro.jpg',
+        instagramUrl: '',
         description: 'Participação ativa nas mesas científicas sobre atualizações no manejo da SIBO e modulação da microbiota intestinal. Discussão multidisciplinar alinhando condutas médicas e intervenções dietoterápicas baseadas nas diretrizes mundiais de saúde digestiva.'
       },
       {
         id: 'evt-2',
         title: 'Docência em Nutrição Clínica e Doenças Gastrointestinais',
         tag: 'Docência & Pós-Graduação',
-        dateLocation: 'IPOG / NUTRIER • 2024',
+        dateLocation: 'IPOG / NUTRIER',
         image: 'evento_docencia_pos.jpg',
+        instagramUrl: '',
         description: 'Ministrando módulo avançado de pós-graduação sobre conduta nutricional nas intolerâncias alimentares e aplicação prática do protocolo Low FODMAP. Foco no raciocínio clínico para individualização alimentar e autonomia do paciente.'
       },
       {
@@ -943,6 +961,7 @@
         tag: 'Simpósio Internacional',
         dateLocation: 'São Paulo/SP • Agosto de 2024',
         image: 'evento_simposio_microbiota.jpg',
+        instagramUrl: '',
         description: 'Debate aprofundado sobre os impactos da permeabilidade da barreira intestinal na saúde metabólica e neuroendócrina, com análise crítica de ensaios clínicos recentes e prescrição precisa de prebióticos e simbióticos.'
       }
     ];
@@ -984,6 +1003,17 @@
       if (raw) {
         try {
           currentEvents = JSON.parse(raw);
+          let needsSync = false;
+          currentEvents = currentEvents.map(evt => {
+            if (evt.dateLocation && evt.dateLocation.includes('IPOG / NUTRIER • 2024')) {
+              needsSync = true;
+              return { ...evt, dateLocation: 'IPOG / NUTRIER' };
+            }
+            return evt;
+          });
+          if (needsSync) {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(currentEvents));
+          }
         } catch (err) {
           console.error('Erro ao ler localStorage:', err);
           currentEvents = [...DEFAULT_EVENTS];
@@ -1012,7 +1042,7 @@
           <img src="${evt.image || 'evento_congresso_gastro.jpg'}" alt="${evt.title}" class="event-thumb" onerror="this.src='evento_congresso_gastro.jpg'" />
           <div class="event-info">
             <h4>${evt.title}</h4>
-            <span>${evt.tag} • ${evt.dateLocation}</span>
+            <span>${evt.tag} • ${evt.dateLocation}${evt.instagramUrl ? ' • Instagram vinculado' : ''}</span>
           </div>
           <div class="event-actions">
             ${index > 0 ? `<button type="button" class="btn btn-secondary btn-sm" onclick="moveEvent(${index}, -1)" title="Subir">↑</button>` : ''}
@@ -1087,12 +1117,18 @@
       const meta = document.getElementById('eventDateLocation').value.trim() || 'Local e Data do Evento';
       const desc = document.getElementById('eventDescription').value.trim() || 'Descrição e relato clínico do evento com respaldo científico e relevância.';
       const img = compressedImageData || document.getElementById('imageData').value || 'evento_congresso_gastro.jpg';
+      const instagramUrl = (document.getElementById('eventInstagramUrl')?.value || '').trim();
 
       document.getElementById('previewTitle').textContent = title;
       document.getElementById('previewTag').textContent = tag;
       document.getElementById('previewMeta').textContent = meta;
       document.getElementById('previewDesc').textContent = desc;
       document.getElementById('previewImg').src = img;
+
+      const igWrap = document.getElementById('previewInstagramWrap');
+      if (igWrap) {
+        igWrap.style.display = instagramUrl ? 'block' : 'none';
+      }
     }
 
     // Salvar / Atualizar Evento
@@ -1103,6 +1139,7 @@
       const title = document.getElementById('eventTitle').value.trim();
       const tag = document.getElementById('eventTag').value;
       const dateLocation = document.getElementById('eventDateLocation').value.trim();
+      const instagramUrl = (document.getElementById('eventInstagramUrl')?.value || '').trim();
       const description = document.getElementById('eventDescription').value.trim();
       const image = compressedImageData || document.getElementById('imageData').value || 'evento_congresso_gastro.jpg';
 
@@ -1113,6 +1150,7 @@
         title,
         tag,
         dateLocation,
+        instagramUrl,
         image,
         description,
         updatedAt: new Date().toISOString()
@@ -1129,7 +1167,7 @@
       // Persiste no localStorage
       localStorage.setItem(STORAGE_KEY, JSON.stringify(currentEvents));
 
-      // Dispara broadcast para abas abertas de nutri.html
+      // Dispara broadcast para abas abertas de index.html / nutri.html
       window.dispatchEvent(new Event('storage'));
 
       // Tenta enviar para API backend se existir
@@ -1148,6 +1186,9 @@
       document.getElementById('eventTitle').value = evt.title;
       document.getElementById('eventTag').value = evt.tag;
       document.getElementById('eventDateLocation').value = evt.dateLocation;
+      if (document.getElementById('eventInstagramUrl')) {
+        document.getElementById('eventInstagramUrl').value = evt.instagramUrl || '';
+      }
       document.getElementById('eventDescription').value = evt.description;
       document.getElementById('imageData').value = evt.image;
       compressedImageData = evt.image;
