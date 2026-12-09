@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /admin-eventos.html
+Disallow: /nutri.html
+
+Sitemap: https://lorenacharife.com.br/sitemap.xml
