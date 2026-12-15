@@ -1,0 +1,54 @@
+# ==============================================================================
+# CONFIGURAÇÃO DE PRODUÇÃO HOSTINGER (APACHE / LITESPEED)
+# Domínio Oficial: https://lorenacharifenutri.com.br/
+# ==============================================================================
+
+Options -Indexes
+DirectoryIndex index.html
+
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+
+  # 1. Forçar HTTPS e remover "www." (Canonicalização 301 para SEO)
+  RewriteCond %{HTTPS} !=on [OR]
+  RewriteCond %{HTTP_HOST} ^www\.lorenacharifenutri\.com\.br$ [NC]
+  RewriteRule ^ https://lorenacharifenutri.com.br%{REQUEST_URI} [L,R=301]
+
+  # 2. Redirecionar /nutri.html e /index.html para a raiz "/" (Evitar conteúdo duplicado)
+  RewriteRule ^nutri\.html$ https://lorenacharifenutri.com.br/ [L,R=301]
+  RewriteCond %{THE_REQUEST} \s/+index\.html[\s?] [NC]
+  RewriteRule ^index\.html$ https://lorenacharifenutri.com.br/ [L,R=301]
+</IfModule>
+
+# 3. Bloquear indexação da Área Profissional (Admin)
+<Files "admin-eventos.html">
+  <IfModule mod_headers.c>
+    Header set X-Robots-Tag "noindex, nofollow"
+  </IfModule>
+</Files>
+
+# 4. Cabeçalhos de Segurança
+<IfModule mod_headers.c>
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set X-Frame-Options "SAMEORIGIN"
+  Header always set Referrer-Policy "strict-origin-when-cross-origin"
+  Header always set Permissions-Policy "camera=(), microphone=(), geolocation=()"
+</IfModule>
+
+# 5. Compressão GZIP (Velocidade & Core Web Vitals)
+<IfModule mod_deflate.c>
+  AddOutputFilterByType DEFLATE text/html text/plain text/xml text/css text/javascript application/javascript application/json image/svg+xml
+</IfModule>
+
+# 6. Cache de Longo Prazo para Imagens e Estáticos (PageSpeed / LCP)
+<IfModule mod_expires.c>
+  ExpiresActive On
+  ExpiresByType image/jpeg "access plus 1 year"
+  ExpiresByType image/png "access plus 1 year"
+  ExpiresByType image/webp "access plus 1 year"
+  ExpiresByType image/svg+xml "access plus 1 year"
+  ExpiresByType image/x-icon "access plus 1 year"
+  ExpiresByType text/css "access plus 1 month"
+  ExpiresByType application/javascript "access plus 1 month"
+  ExpiresByType text/html "access plus 0 seconds"
+</IfModule>
