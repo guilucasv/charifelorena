@@ -4367,6 +4367,12 @@
       return m ? `https://www.instagram.com/${m[1]}/${m[2]}/embed/` : null;
     }
 
+    function extractGoogleDriveId(url) {
+      if (!url) return null;
+      const m = url.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:[^&]*&)*id=)([A-Za-z0-9_-]{10,})/i);
+      return m ? m[1] : null;
+    }
+
     function loadVideoTestimonials() {
       const grid = document.getElementById('videoTestimonialsGrid');
       const badge = document.getElementById('videoTabCountBadge');
@@ -4416,8 +4422,9 @@
 
       container.innerHTML = list.map(vid => {
         const ytId = extractYouTubeId(vid.videoUrl);
-        const thumb = vid.thumbnail || (ytId ? `https://img.youtube.com/vi/${ytId}/hqdefault.jpg` : '');
-        const imgHtml = thumb ? `<img src="${thumb}" alt="${vid.title}" loading="lazy" decoding="async" />` : '';
+        const driveId = extractGoogleDriveId(vid.videoUrl);
+        const thumb = vid.thumbnail || (ytId ? `https://img.youtube.com/vi/${ytId}/hqdefault.jpg` : (driveId ? `https://drive.google.com/thumbnail?id=${driveId}&sz=w800` : ''));
+        const imgHtml = thumb ? `<img src="${thumb}" alt="${vid.title}" loading="lazy" decoding="async" onerror="this.style.display='none'" />` : '';
 
         return `
           <article class="video-testimonial-card" onclick="openVideoModal('${vid.id}')" tabindex="0" role="button"
@@ -4458,6 +4465,7 @@
       const ytId = extractYouTubeId(url);
       const vimeoId = extractVimeoId(url);
       const igEmbed = extractInstagramEmbed(url);
+      const driveId = extractGoogleDriveId(url);
       const isVertical = /youtube\.com\/shorts\/|instagram\.com\/reel\//i.test(url);
 
       wrap.classList.toggle('is-vertical', isVertical);
@@ -4468,6 +4476,8 @@
         wrap.innerHTML = `<iframe src="https://player.vimeo.com/video/${vimeoId}?autoplay=1" title="${vid.title}" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen></iframe>`;
       } else if (igEmbed) {
         wrap.innerHTML = `<iframe src="${igEmbed}" title="${vid.title}" allowtransparency="true" allowfullscreen></iframe>`;
+      } else if (driveId) {
+        wrap.innerHTML = `<iframe src="https://drive.google.com/file/d/${driveId}/preview" title="${vid.title}" allow="autoplay; fullscreen" allowfullscreen></iframe>`;
       } else if (/\.(mp4|webm|ogg)(\?.*)?$/i.test(url)) {
         wrap.innerHTML = `<video src="${url}" controls autoplay playsinline></video>`;
       } else {

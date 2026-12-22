@@ -1102,13 +1102,13 @@
 
             <!-- Link do Vídeo -->
             <div class="form-group">
-              <label class="form-label" for="videoUrl">Link do Vídeo (YouTube, Shorts, Instagram Reels, Vimeo ou MP4) *</label>
+              <label class="form-label" for="videoUrl">Link do Vídeo (Google Drive, YouTube, Shorts, Instagram Reels, Vimeo ou MP4) *</label>
               <input type="url" id="videoUrl" class="form-input" required
-                placeholder="https://www.youtube.com/watch?v=... ou https://www.instagram.com/reel/..."
+                placeholder="https://drive.google.com/file/d/... ou https://www.youtube.com/watch?v=..."
                 oninput="updateVideoLivePreview()" />
               <div class="form-hint">
-                Cole o link do vídeo. Se for YouTube, a capa (thumbnail) é carregada automaticamente. Este vídeo
-                aparecerá exclusivamente na aba <strong>Depoimentos em Vídeo</strong> do site.
+                Cole o link do vídeo. No Google Drive, deixe o compartilhamento como <strong>Qualquer pessoa com o link</strong>.
+                Para Google Drive e YouTube, a capa (thumbnail) é carregada automaticamente. Este vídeo aparecerá exclusivamente na aba <strong>Depoimentos em Vídeo</strong> do site.
               </div>
             </div>
 
@@ -1565,8 +1565,15 @@
       return match ? match[1] : null;
     }
 
+    function extractGoogleDriveId(url) {
+      if (!url) return null;
+      const match = url.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:[^&]*&)*id=)([A-Za-z0-9_-]{10,})/i);
+      return match ? match[1] : null;
+    }
+
     function detectVideoPlatform(url) {
       if (!url) return 'Vídeo';
+      if (/drive\.google\.com/i.test(url)) return 'Google Drive';
       if (/youtube\.com\/shorts\//i.test(url)) return 'YouTube Shorts';
       if (/youtube\.com|youtu\.be/i.test(url)) return 'YouTube';
       if (/instagram\.com/i.test(url)) return 'Instagram';
@@ -1577,7 +1584,10 @@
 
     function getAutoThumbnail(url) {
       const ytId = extractYouTubeId(url);
-      return ytId ? `https://img.youtube.com/vi/${ytId}/hqdefault.jpg` : '';
+      if (ytId) return `https://img.youtube.com/vi/${ytId}/hqdefault.jpg`;
+      const driveId = extractGoogleDriveId(url);
+      if (driveId) return `https://drive.google.com/thumbnail?id=${driveId}&sz=w800`;
+      return '';
     }
 
     function loadVideos() {
