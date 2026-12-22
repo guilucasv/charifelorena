@@ -1275,31 +1275,38 @@
       location.reload();
     }
 
-    // Inicialização e carregamento de eventos
-    function loadEvents() {
+    // Inicialização e carregamento de eventos (API + fallback localStorage)
+    async function loadEvents() {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
         try {
           currentEvents = JSON.parse(raw);
-          let needsSync = false;
-          currentEvents = currentEvents.map(evt => {
-            if (evt.dateLocation && evt.dateLocation.includes('IPOG / NUTRIER • 2024')) {
-              needsSync = true;
-              return { ...evt, dateLocation: 'IPOG / NUTRIER' };
-            }
-            return evt;
-          });
-          if (needsSync) {
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(currentEvents));
-          }
         } catch (err) {
-          console.error('Erro ao ler localStorage:', err);
           currentEvents = [...DEFAULT_EVENTS];
         }
       } else {
         currentEvents = [...DEFAULT_EVENTS];
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(currentEvents));
       }
+
+      try {
+        const res = await fetch('/api/eventos', { cache: 'no-store' });
+        if (res.ok) {
+          const data = await res.json();
+          if (data && Array.isArray(data.eventos)) {
+            currentEvents = data.eventos;
+          }
+        }
+      } catch (err) {
+        console.warn('API /api/eventos indisponível, usando cache local.');
+      }
+
+      currentEvents = currentEvents.map(evt => {
+        if (evt.dateLocation && evt.dateLocation.includes('IPOG / NUTRIER • 2024')) {
+          return { ...evt, dateLocation: 'IPOG / NUTRIER' };
+        }
+        return evt;
+      });
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(currentEvents));
       renderEventsList();
       updateLivePreview();
     }
@@ -1444,14 +1451,10 @@
         showToast('Novo evento publicado no site!');
       }
 
-      // Persiste no localStorage
+      // Persiste no localStorage e envia lista completa para API na VPS
       localStorage.setItem(STORAGE_KEY, JSON.stringify(currentEvents));
-
-      // Dispara broadcast para abas abertas de index.html / nutri.html
       window.dispatchEvent(new Event('storage'));
-
-      // Tenta enviar para API backend se existir
-      syncWithBackend(eventPayload);
+      syncEventsWithBackend(currentEvents);
 
       resetForm();
       renderEventsList();
@@ -1488,6 +1491,7 @@
       if (!confirm('Deseja realmente remover esta publicação do site?')) return;
       currentEvents = currentEvents.filter(item => item.id !== id);
       localStorage.setItem(STORAGE_KEY, JSON.stringify(currentEvents));
+      syncEventsWithBackend(currentEvents);
       renderEventsList();
       showToast('Publicação removida com sucesso!');
     }
@@ -1500,6 +1504,7 @@
       currentEvents[index] = currentEvents[targetIndex];
       currentEvents[targetIndex] = temp;
       localStorage.setItem(STORAGE_KEY, JSON.stringify(currentEvents));
+      syncEventsWithBackend(currentEvents);
       renderEventsList();
       showToast('Ordem das publicações atualizada!');
     }
@@ -1521,6 +1526,7 @@
       if (!confirm('Deseja restaurar as publicações científicas originais da Dra. Lorena Charife?')) return;
       currentEvents = [...DEFAULT_EVENTS];
       localStorage.setItem(STORAGE_KEY, JSON.stringify(currentEvents));
+      syncEventsWithBackend(currentEvents);
       resetForm();
       renderEventsList();
       showToast('Publicações originais restauradas com sucesso!');
@@ -1590,7 +1596,7 @@
       return '';
     }
 
-    function loadVideos() {
+    async function loadVideos() {
       const raw = localStorage.getItem(VIDEOS_STORAGE_KEY);
       if (raw) {
         try {
@@ -1602,6 +1608,20 @@
       } else {
         currentVideos = [];
       }
+
+      try {
+        const res = await fetch('/api/videos', { cache: 'no-store' });
+        if (res.ok) {
+          const data = await res.json();
+          if (data && Array.isArray(data.videos)) {
+            currentVideos = data.videos;
+            localStorage.setItem(VIDEOS_STORAGE_KEY, JSON.stringify(currentVideos));
+          }
+        }
+      } catch (err) {
+        console.warn('API /api/videos indisponível, usando cache local.');
+      }
+
       renderVideosList();
       updateVideoLivePreview();
     }
@@ -1740,6 +1760,7 @@
 
       localStorage.setItem(VIDEOS_STORAGE_KEY, JSON.stringify(currentVideos));
       window.dispatchEvent(new Event('storage'));
+      syncVideosWithBackend(currentVideos);
       resetVideoForm();
       renderVideosList();
     }
@@ -1775,6 +1796,7 @@
       if (!confirm('Deseja realmente remover este vídeo da aba de depoimentos?')) return;
       currentVideos = currentVideos.filter(item => item.id !== id);
       localStorage.setItem(VIDEOS_STORAGE_KEY, JSON.stringify(currentVideos));
+      syncVideosWithBackend(currentVideos);
       renderVideosList();
       showToast('Vídeo removido com sucesso!');
     }
@@ -1786,6 +1808,7 @@
       currentVideos[index] = currentVideos[targetIndex];
       currentVideos[targetIndex] = temp;
       localStorage.setItem(VIDEOS_STORAGE_KEY, JSON.stringify(currentVideos));
+      syncVideosWithBackend(currentVideos);
       renderVideosList();
       showToast('Ordem dos vídeos atualizada!');
     }
@@ -1811,19 +1834,40 @@
       }, 3500);
     }
 
-    // Hook preparado para API Node.js / Express / Supabase
-    async function syncWithBackend(payload) {
+    // Sincronização oficial com a API JSON na VPS (visível para todos os visitantes)
+    async function syncEventsWithBackend(eventsList) {
       try {
         const response = await fetch('/api/eventos', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload)
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Admin-Pin': VALID_PIN
+          },
+          body: JSON.stringify({ eventos: eventsList })
         });
-        if (response.ok) {
-          console.log('Sincronizado com API backend com sucesso');
+        if (!response.ok) {
+          showToast('Aviso: salvo localmente, mas houve erro ao publicar no servidor.');
         }
       } catch (e) {
-        // Modo autônomo offline em localStorage ativo
+        showToast('Aviso: sem conexão com o servidor (salvo apenas neste navegador).');
+      }
+    }
+
+    async function syncVideosWithBackend(videosList) {
+      try {
+        const response = await fetch('/api/videos', {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Admin-Pin': VALID_PIN
+          },
+          body: JSON.stringify({ videos: videosList })
+        });
+        if (!response.ok) {
+          showToast('Aviso: salvo localmente, mas houve erro ao publicar o vídeo no servidor.');
+        }
+      } catch (e) {
+        showToast('Aviso: sem conexão com o servidor (salvo apenas neste navegador).');
       }
     }
 

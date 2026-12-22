@@ -4199,7 +4199,7 @@
 
     let cachedEvents = [];
 
-    function loadEvents() {
+    async function loadEvents() {
       const grid = document.getElementById('eventsGrid');
       if (!grid) return;
 
@@ -4226,6 +4226,20 @@
       }
 
       renderEvents(cachedEvents, grid);
+
+      try {
+        const res = await fetch('/api/eventos', { cache: 'no-store' });
+        if (res.ok) {
+          const data = await res.json();
+          if (data && Array.isArray(data.eventos)) {
+            cachedEvents = data.eventos;
+            localStorage.setItem('lorena_charife_eventos', JSON.stringify(cachedEvents));
+            renderEvents(cachedEvents, grid);
+          }
+        }
+      } catch (err) {
+        // Mantém fallback local quando offline
+      }
     }
 
     function renderEvents(list, container) {
@@ -4373,7 +4387,7 @@
       return m ? m[1] : null;
     }
 
-    function loadVideoTestimonials() {
+    async function loadVideoTestimonials() {
       const grid = document.getElementById('videoTestimonialsGrid');
       const badge = document.getElementById('videoTabCountBadge');
       if (!grid) return;
@@ -4390,12 +4404,29 @@
         cachedVideos = [];
       }
 
-      if (badge) {
-        badge.textContent = cachedVideos.length;
-        badge.style.display = cachedVideos.length > 0 ? 'inline-flex' : 'none';
-      }
+      const updateVideosUI = () => {
+        if (badge) {
+          badge.textContent = cachedVideos.length;
+          badge.style.display = cachedVideos.length > 0 ? 'inline-flex' : 'none';
+        }
+        renderVideoTestimonials(cachedVideos, grid);
+      };
 
-      renderVideoTestimonials(cachedVideos, grid);
+      updateVideosUI();
+
+      try {
+        const res = await fetch('/api/videos', { cache: 'no-store' });
+        if (res.ok) {
+          const data = await res.json();
+          if (data && Array.isArray(data.videos)) {
+            cachedVideos = data.videos;
+            localStorage.setItem(VIDEOS_STORAGE_KEY, JSON.stringify(cachedVideos));
+            updateVideosUI();
+          }
+        }
+      } catch (err) {
+        // Mantém fallback local quando offline
+      }
     }
 
     function renderVideoTestimonials(list, container) {
