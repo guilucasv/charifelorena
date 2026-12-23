@@ -33,7 +33,6 @@
   <link rel="icon" type="image/png" sizes="16x16" href="favicon-16x16.png?v=20261223" media="(prefers-color-scheme: dark)" />
   <link rel="icon" type="image/png" href="favicon-lorena-charife-white.png?v=20261223" media="(prefers-color-scheme: dark)" />
   <link rel="apple-touch-icon" sizes="180x180" href="favicon-lorena-charife-white.png?v=20261223" media="(prefers-color-scheme: dark)" />
-  <link rel="shortcut icon" href="favicon-dark-32x32.png?v=20261223" />
 
   <!-- Open Graph / Compartilhamento WhatsApp, Instagram e Facebook -->
   <meta property="og:type" content="website" />
@@ -925,6 +924,10 @@
       }
     }
 
+    section[id] {
+      scroll-margin-top: 88px;
+    }
+
     /* ==========================================================================
        3B. JORNADA DE CUIDADO GASTROINTESTINAL (5 ETAPAS)
        ========================================================================== */
@@ -943,7 +946,13 @@
       position: relative;
     }
 
-    @media (min-width: 900px) {
+    @media (min-width: 640px) {
+      .journey-timeline {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    @media (min-width: 1200px) {
       .journey-timeline {
         grid-template-columns: repeat(5, 1fr);
         gap: 1.1rem;
